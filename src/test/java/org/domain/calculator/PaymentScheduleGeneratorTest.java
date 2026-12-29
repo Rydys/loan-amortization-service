@@ -2,10 +2,12 @@ package org.domain.calculator;
 
 import org.domain.model.Mortgage;
 import org.domain.model.PaymentSchedule;
+import org.domain.model.PaymentScheduleItem;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -82,6 +84,211 @@ public class PaymentScheduleGeneratorTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new PaymentScheduleGenerator(null)
+        );
+    }
+
+    @Test
+    void createdGenerateRemainingItems() {
+        List<PaymentScheduleItem> paymentSchedule = new PaymentScheduleGenerator(
+                new AnnuityCalculator()
+        ).generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                new BigDecimal("55054.31"), 180, LocalDate.of(2032, 1, 28),
+                61);
+        assertNotNull(paymentSchedule);
+        assertEquals(LocalDate.of(2032, 1, 28), paymentSchedule.getFirst().getPaymentDate());
+        assertEquals(LocalDate.of(2032, 2, 28), paymentSchedule.get(1).getPaymentDate());
+        assertEquals(LocalDate.of(2042, 11, 28), paymentSchedule.getLast().getPaymentDate());
+        assertEquals(new BigDecimal("3984945.69"), paymentSchedule.getFirst().getOutstandingBalance());
+        assertEquals(new BigDecimal("3969740.84"), paymentSchedule.get(1).getOutstandingBalance());
+        assertEquals(new BigDecimal("0.00"), paymentSchedule.getLast().getOutstandingBalance());
+        assertEquals(new BigDecimal("40000.00"), paymentSchedule.getFirst().getInterestAmount());
+        assertEquals(new BigDecimal("171.11"), paymentSchedule.getLast().getInterestAmount());
+        assertEquals(new BigDecimal("39849.46"), paymentSchedule.get(1).getInterestAmount());
+        assertEquals(new BigDecimal("15054.31"), paymentSchedule.getFirst().getPrincipalPayment());
+        assertEquals(new BigDecimal("15204.85"), paymentSchedule.get(1).getPrincipalPayment());
+        assertEquals(new BigDecimal("17110.71"), paymentSchedule.getLast().getPrincipalPayment());
+        assertEquals(new BigDecimal("17281.82"), paymentSchedule.getLast().getRegularPayment());
+        assertEquals(new BigDecimal("55054.31"), paymentSchedule.get(15).getRegularPayment());
+        assertEquals(131, paymentSchedule.size());
+        assertEquals(61, paymentSchedule.getFirst().getPaymentNumber());
+        assertEquals(62, paymentSchedule.get(1).getPaymentNumber());
+        assertEquals(191, paymentSchedule.getLast().getPaymentNumber());
+    }
+
+    @Test
+    void createdGenerateRemainingItemsZeroPercent() {
+        List<PaymentScheduleItem> paymentSchedule = new PaymentScheduleGenerator(
+                new AnnuityCalculator()
+        ).generateRemainingItems(new BigDecimal("1200000"), BigDecimal.ZERO,new BigDecimal("100000"),
+                12, LocalDate.of(2032, 1, 28),
+                13);
+        assertNotNull(paymentSchedule);
+        assertEquals(LocalDate.of(2032, 1, 28), paymentSchedule.getFirst().getPaymentDate());
+        assertEquals(LocalDate.of(2032, 12, 28), paymentSchedule.getLast().getPaymentDate());
+        assertEquals(new BigDecimal("1100000.00"), paymentSchedule.getFirst().getOutstandingBalance());
+        assertEquals(new BigDecimal("0.00"), paymentSchedule.getLast().getOutstandingBalance());
+        assertEquals(new BigDecimal("0.00"), paymentSchedule.getFirst().getInterestAmount());
+        assertEquals(new BigDecimal("100000.00"), paymentSchedule.getFirst().getPrincipalPayment());
+        assertEquals(12, paymentSchedule.size());
+    }
+
+    @Test
+    void generateRemainingItemsPaymentAdjustment() {
+        List<PaymentScheduleItem> paymentSchedule = new PaymentScheduleGenerator(
+                new AnnuityCalculator()
+        ).generateRemainingItems(new BigDecimal("1000"), new BigDecimal("12"), new BigDecimal("100"),
+                2, LocalDate.of(2032, 1, 28),
+                13);
+        assertNotNull(paymentSchedule);
+        assertEquals(new BigDecimal("910.00"), paymentSchedule.getFirst().getOutstandingBalance());
+        assertEquals(new BigDecimal("0.00"), paymentSchedule.getLast().getOutstandingBalance());
+        assertEquals(new BigDecimal("10.00"), paymentSchedule.getFirst().getInterestAmount());
+        assertEquals(new BigDecimal("9.10"), paymentSchedule.getLast().getInterestAmount());
+        assertEquals(new BigDecimal("90.00"), paymentSchedule.getFirst().getPrincipalPayment());
+        assertEquals(new BigDecimal("910.00"), paymentSchedule.getLast().getPrincipalPayment());
+        assertEquals(2, paymentSchedule.size());
+    }
+
+    @Test
+    void outstandingBalanceNull() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(null, new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void outstandingBalanceZero() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(BigDecimal.ZERO, new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void outstandingBalanceNegative() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("-12.00"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void annualInterestRateNull() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), null,
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void annualInterestRateNegative() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("-12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void regularPaymentNull() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                null, 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void regularPaymentZero() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                BigDecimal.ZERO, 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void regularPaymentNegative() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("-55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void remainingMonthsZero() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 0,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void remainingMonthsNegative() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), -180,
+                                LocalDate.of(2032, 1, 28), 61)
+        );
+    }
+
+    @Test
+    void nextPaymentDateNull() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                null, 61)
+        );
+    }
+
+    @Test
+    void nextPaymentNumberZero() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), 0)
+        );
+    }
+
+    @Test
+    void nextPaymentNumberNegative() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PaymentScheduleGenerator(new AnnuityCalculator())
+                        .generateRemainingItems(new BigDecimal("4000000"), new BigDecimal("12"),
+                                new BigDecimal("55054.31"), 180,
+                                LocalDate.of(2032, 1, 28), -61)
         );
     }
 }
